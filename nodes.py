@@ -161,6 +161,7 @@ class reactor:
                 "source_image": ("IMAGE",),
                 "face_model": ("FACE_MODEL",),
                 "face_boost": ("FACE_BOOST",),
+                "check_nsfw": ("BOOLEAN", {"default": True, "label_off": "OFF", "label_on": "ON"}),
             },
             "hidden": {"faces_order": "FACES_ORDER"},
         }
@@ -331,7 +332,7 @@ class reactor:
 
         return result
     
-    def execute(self, enabled, input_image, swap_model, detect_gender_source, detect_gender_input, source_faces_index, input_faces_index, console_log_level, face_restore_model,face_restore_visibility, codeformer_weight, facedetection, source_image=None, face_model=None, faces_order=None, face_boost=None):
+    def execute(self, enabled, input_image, swap_model, detect_gender_source, detect_gender_input, source_faces_index, input_faces_index, console_log_level, face_restore_model,face_restore_visibility, codeformer_weight, facedetection, source_image=None, face_model=None, faces_order=None, face_boost=None, check_nsfw=True):
 
         if face_boost is not None:
             self.face_boost_enabled = face_boost["enabled"]
@@ -361,20 +362,23 @@ class reactor:
         pil_images = batch_tensor_to_pil(input_image)
 
         # NSFW checker
-        logger.status("Checking for any unsafe content")
-        pil_images_sfw = []
-        tmp_img = "reactor_tmp.png"
-        for img in pil_images:
-            if state.interrupted or model_management.processing_interrupted():
-                logger.status("Interrupted by User")
-                break
-            img.save(tmp_img)
-            if not sfw.nsfw_image(tmp_img, NSFWDET_MODEL_PATH):
-                pil_images_sfw.append(img)
-        if os.path.exists(tmp_img):
-            os.remove(tmp_img)
-        pil_images = pil_images_sfw
-        # # #
+        if check_nsfw:
+            logger.status("Checking for any unsafe content")
+            pil_images_sfw = []
+            tmp_img = "reactor_tmp.png"
+            for img in pil_images:
+                if state.interrupted or model_management.processing_interrupted():
+                    logger.status("Interrupted by User")
+                    break
+                img.save(tmp_img)
+                if not sfw.nsfw_image(tmp_img, NSFWDET_MODEL_PATH):
+                    pil_images_sfw.append(img)
+            if os.path.exists(tmp_img):
+                os.remove(tmp_img)
+            pil_images = pil_images_sfw
+            # # #
+        else:
+            logger.status("Skipping NSFW check")
 
         if len(pil_images) > 0:
 
